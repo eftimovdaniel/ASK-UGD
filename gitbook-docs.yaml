@@ -5,7 +5,7 @@ site:
     - type: space
       key: ask-ugd
       title: ASK UGD
-      path: ""
+      path: docs
       default: true
       content:
         directory: ./docs
