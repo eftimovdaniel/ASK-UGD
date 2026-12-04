@@ -1,5 +1,5 @@
 ---
-description: Теоретска основа: NLP, embeddings, векторска база, LLM и RAG
+description: "Теоретска основа: NLP, embeddings, векторска база, LLM и RAG"
 ---
 
 # Теоретска основа

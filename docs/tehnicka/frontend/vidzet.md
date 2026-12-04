@@ -1,5 +1,5 @@
 ---
-description: Frontend виџет во TypeScript: структура, SSE клиент и безбедност
+description: "Frontend виџет во TypeScript: структура, SSE клиент и безбедност"
 ---
 
 # Виџет (Frontend)
