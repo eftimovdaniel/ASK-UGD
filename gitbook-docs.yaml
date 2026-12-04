@@ -1,0 +1,11 @@
+$schema: https://api.gitbook.com/gitbook-docs.yaml
+site:
+  title: AskUGD
+  structure:
+    - type: space
+      key: ask-ugd
+      title: ASK UGD
+      path: ""
+      default: true
+      content:
+        directory: ./docs
