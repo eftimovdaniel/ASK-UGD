@@ -1,4 +1,4 @@
-# Summary
+# Table of contents
 
 * [Добредојде](README.md)
 * [Избор на документација](izbor.md)
@@ -73,4 +73,4 @@
 ## Додаток
 
 * [Глосар](dodatok/glosar.md)
-* [Користена литература](dodatok/literatura.md)
+* [Користена литература](dodatok/koristena-literatura.md)
