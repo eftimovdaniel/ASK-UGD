@@ -72,5 +72,4 @@
 
 ## Додаток
 
-* [Глосар](dodatok/glosar.md)
-* [Користена литература](dodatok/koristena-literatura.md)
+* [Поими](dodatok/glosar.md)
