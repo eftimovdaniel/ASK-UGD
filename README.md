@@ -45,5 +45,7 @@ only then lets the model compose an answer based solely on them, with the source
 | LLM | Groq API (`openai/gpt-oss-120b`) |
 | Frontend | TypeScript web widget |
 
+
 Македонска техничка документација (GitBook): https://daniel-15.gitbook.io/daniel-docs/
+English technical documentation (GitBook): 
 
