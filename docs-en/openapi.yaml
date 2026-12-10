@@ -5,7 +5,11 @@ info:
   description: |
     The API of AskUGD, a RAG assistant for the students of Goce Delchev University in Shtip.
 
-    The widget on the UGD page uses only `POST /chat/stream`. `POST /chat` returns the same answer all at once and is meant for integrations and testing. 
+    The assistant answers questions about enrollment, deadlines, prices, credits and administrative
+    procedures. It searches the official documents of the university and writes an answer based on the
+    passages it found. Every answer comes with the sources it was based on.
+
+    The widget on the UGD page uses only `POST /chat/stream`. `POST /chat` returns the same answer all at once and is meant for integrations and testing.
     The `/health` and `/ready` endpoints are for monitoring, and `/metrics` is closed without an `X-API-Key`.
 
     ## Quick start
@@ -14,21 +18,89 @@ info:
     curl -X POST https://eftimovdaniel-askugd.hf.space/chat \
       -H "Content-Type: application/json" \
       -H "X-API-Key: <key>" \
-      -d '{"question": "Кога е рокот за пријава на испити?"}'
+      -d '{"question": "When is the deadline to register for exams?"}'
     ```
 
-    The answer contains the text, the sources and a `session_id`. Send that `session_id` with the next question to continue the conversation.
+    The answer contains the text, the sources and a `session_id`. Send that `session_id` with the next question to continue the conversation:
+
+    ```bash
+    curl -X POST https://eftimovdaniel-askugd.hf.space/chat \
+      -H "Content-Type: application/json" \
+      -H "X-API-Key: <key>" \
+      -d '{"question": "And how much does it cost?", "session_id": "Qx9aB3dE5fGh7JkL"}'
+    ```
+
+    ## Which endpoint should I use
+
+    | Endpoint | What it does | Who uses it |
+    |---|---|---|
+    | `POST /chat/stream` | answers piece by piece (Server-Sent Events) | the widget on the UGD page, and any client where a person watches the answer |
+    | `POST /chat` | returns the whole answer at once as one JSON | scripts, tests and integrations |
+    | `GET /health` | tells whether the process is alive | monitoring (local and Docker only) |
+    | `GET /ready` | tells whether Qdrant responds | a load balancer and the Docker HEALTHCHECK (local and Docker only) |
+    | `GET /metrics` | internal counters | administrators (local and Docker only, needs a key) |
+
+    ## Where each endpoint works
+
+    The system runs in two ways, and they do not expose exactly the same endpoints.
+
+    | | Production (Hugging Face Space, started by `app.py`) | Local or Docker (started by `main.py`) |
+    |---|---|---|
+    | `POST /chat` | yes | yes |
+    | `POST /chat/stream` | yes | yes |
+    | `GET /health`, `GET /ready`, `GET /metrics` | no, they return `404` | yes |
+    | `413` for a body larger than 64 KiB | no | yes |
 
     ## Access
 
-    For `/chat` and `/chat/stream`, one of the two is enough: an `Origin` header from an allowed page (`CORS_ORIGINS`) or a valid `X-API-Key`. 
-    The browser sends `Origin` by itself, so if you test this here from a browser, the address of this documentation must be in `CORS_ORIGINS` on the server, 
+    For `/chat` and `/chat/stream`, one of the two is enough: an `Origin` header from an allowed page (`CORS_ORIGINS`) or a valid `X-API-Key`.
+    The browser sends `Origin` by itself, so if you test this here from a browser, the address of this documentation must be in `CORS_ORIGINS` on the server,
     or enter a key through the "Authorize" button.
+
+    | Who calls | What proves the access |
+    |---|---|
+    | the widget in a browser | the `Origin` header, sent by the browser itself; the widget never sends a key |
+    | a script, `curl`, a test | the `X-API-Key` header |
+    | `GET /metrics` | always the `X-API-Key` header |
+
+    The `Origin` check protects against other websites using the service from a student's browser.
+    It is not a secret: a program outside a browser can write any `Origin`. That is why the limits below exist as well.
+
+    ## Limits
+
+    | Limit | Value | Status when exceeded |
+    |---|---|---|
+    | requests per IP address | 300 per minute | `429` |
+    | requests per session | 20 per minute | `429` |
+    | length of a question | 1 to 1000 characters | `422` |
+    | size of the request body (local and Docker only) | 64 KiB | `413` |
+    | the quota of calls to the language model | set on the server | `503` |
+
+    ## Sessions and the history of a conversation
+
+    A conversation is tied together by a `session_id`. Send the first question without it. The server answers with a `session_id`
+    (in the JSON of `/chat`, or in the `sources` event of `/chat/stream`). Send that value with every following question, and the
+    assistant will see the earlier exchanges, so a follow-up such as "And how much does it cost?" is understood. The server keeps only
+    the last few exchanges and only for a limited time, so a very old or very long conversation may be partly forgotten.
+    Treat the `session_id` as an opaque value and do not build one yourself. If you send a missing or invalid one, the server issues a new one.
+
+    ## Errors in short
+
+    | Status | Meaning | What to do |
+    |---|---|---|
+    | `401` | (`/metrics` only) the key is missing or wrong | send the correct `X-API-Key` |
+    | `403` | access is not allowed | add the origin to `CORS_ORIGINS`, or send a valid `X-API-Key` |
+    | `413` | the body is larger than 64 KiB (local and Docker only) | send a shorter request |
+    | `422` | the request is invalid | fix the question or the `session_id` |
+    | `429` | too many requests from this IP or session | wait about a minute and try again |
+    | `503` | the search or the model is unavailable, or a quota is spent | try again later |
 
     ## Language
 
-    The system answers questions in Macedonian. The example questions, answers, source titles and error messages in this specification are shown exactly as the server returns them 
+    Questions can be asked in Macedonian or in English. The example questions, answers and sources in this specification are
+    illustrative and shortened. The `detail` messages of the errors, however, are shown exactly as the server returns them
     (in Macedonian), so that the examples match the real responses. The meaning of each message is given in the description next to it.
+    The `detail` of a `422` is produced by Pydantic and is in English.
 
 servers:
   - url: https://eftimovdaniel-askugd.hf.space
@@ -37,9 +109,14 @@ servers:
     description: Local server (uvicorn)
 tags:
   - name: Chat
-    description: Asking questions and getting answers with sources.
+    description: |
+      Asking questions and getting answers with sources. Both endpoints in this group go through the same
+      processing flow and the same security gate. They differ only in how the answer is delivered:
+      all at once (`/chat`) or piece by piece (`/chat/stream`).
   - name: Monitoring
-    description: Checking health, readiness and metrics.
+    description: |
+      Checking health, readiness and metrics. These endpoints exist only when the system runs locally or
+      on Docker (with `main.py`). On the production Hugging Face Space they return `404`.
 paths:
   /chat:
     post:
@@ -49,8 +126,33 @@ paths:
       description: |
         Returns the whole answer at once, together with the sources and the session identifier.
 
-        **Flow.** `start_turn → plan → (generate) → commit`. Before processing, the security gate `guard` runs: a check of access (`Origin` or `X-API-Key`), 
+        **When to use it.** For scripts, tests and services that only need the finished answer. If a person
+        watches the answer in a chat window, use `POST /chat/stream` instead, because the student then starts
+        reading after the first second and does not wait for the whole text.
+
+        **Flow.** `start_turn → plan → (generate) → commit`. Before processing, the security gate `guard` runs: a check of access (`Origin` or `X-API-Key`),
         then a limit per IP (300 requests per minute) and per session (20 per minute).
+
+        **What happens, in order.**
+
+        1. `guard` checks the access, then the limit per IP, then the limit per session.
+        2. `start_turn` cleans the question (control characters are removed and the text is truncated), checks it,
+           and takes the history of the conversation if there is a valid `session_id`.
+        3. `plan` decides how to answer: with a fixed answer (for example a greeting), with an answer from the cache,
+           or with a search in the documents.
+        4. If a search is needed, the model generates the answer from the passages that were found.
+        5. `commit` saves the answer in the history and cleans it. If the text must not remain (for example it reveals
+           internal instructions), it is replaced with a refusal message.
+        6. The whole answer is returned as one JSON.
+
+        **What is returned.** A JSON with the `answer` (Markdown text), the list of `sources` and the `session_id`.
+        The `sources` can be an empty list, for example for a greeting or a refusal.
+
+        **Showing the answer.** The `answer` is Markdown and comes from a language model, so treat it as untrusted text:
+        escape HTML before you insert it into a page. The widget does exactly that.
+
+        **Errors.** The request is rejected with a plain HTTP status (see the responses below). There are no partial
+        answers: either the whole JSON arrives, or an error status does.
 
         **Conversation.** Send the first question without a `session_id`. Take the `session_id` from
         the answer and include it in the following questions, so that the assistant continues the
@@ -60,14 +162,35 @@ paths:
         - ApiKeyAuth: []
       x-codeSamples:
         - lang: bash
-          label: curl
+          label: curl (first question)
           source: |
             curl -X POST https://eftimovdaniel-askugd.hf.space/chat \
               -H "Content-Type: application/json" \
               -H "X-API-Key: <key>" \
-              -d '{"question": "Кога е рокот за пријава на испити?"}'
+              -d '{"question": "When is the deadline to register for exams?"}'
+        - lang: bash
+          label: curl (continuing a conversation)
+          source: |
+            curl -X POST https://eftimovdaniel-askugd.hf.space/chat \
+              -H "Content-Type: application/json" \
+              -H "X-API-Key: <key>" \
+              -d '{"question": "And how much does it cost?", "session_id": "Qx9aB3dE5fGh7JkL"}'
+        - lang: javascript
+          label: fetch
+          source: |
+            const response = await fetch("https://eftimovdaniel-askugd.hf.space/chat", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ question: "When is the deadline to register for exams?" }),
+            });
+            if (!response.ok) throw new Error("HTTP " + response.status);
+            const data = await response.json();
+            console.log(data.answer, data.sources, data.session_id);
       requestBody:
         required: true
+        description: |
+          The question and, for a follow-up, the `session_id` from the previous answer.
+          The body must be JSON (`Content-Type: application/json`).
         content:
           application/json:
             schema:
@@ -76,26 +199,28 @@ paths:
               first-question:
                 summary: "First question (no session)"
                 value:
-                  question: Кога е рокот за пријава на испити?
+                  question: When is the deadline to register for exams?
               follow-up:
                 summary: "Continuing a conversation"
                 value:
-                  question: А колку чини?
+                  question: And how much does it cost?
                   session_id: Qx9aB3dE5fGh7JkL
       responses:
         "200":
-          description: A successful answer.
+          description: |
+            A successful answer. The body has the `answer` (Markdown), the `sources` it was based on
+            (up to a few, possibly none) and the `session_id` to send with the next question.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ChatResponse"
               example:
-                answer: Рокот за пријава на испити е наведен во академскиот календар…
+                answer: The deadline to register for exams is given in the academic calendar…
                 sources:
-                  - title: Академски календар
+                  - title: Academic calendar
                     url: https://www.ugd.edu.mk/
                     article_no: null
-                    source: akademski-kalendar.pdf
+                    source: academic-calendar.pdf
                 session_id: Qx9aB3dE5fGh7JkL
         "403":
           $ref: "#/components/responses/Forbidden"
@@ -107,8 +232,11 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         "503":
           description: |
-            The search or the model is unavailable, or the limit of calls is spent. The `detail`
-            message is one of two:
+            The search or the model is unavailable, or the limit of calls is spent. The failure is temporary
+            on the side of the service, not a mistake in the request. Try again later. A client that retries
+            should wait between attempts and not send the same request in a tight loop.
+
+            The `detail` message is one of two:
 
             * `Сервисот е привремено преоптоварен. Обиди се подоцна.` means "The service is
               temporarily overloaded. Try again later." (the limit of calls is spent).
@@ -165,6 +293,34 @@ paths:
         | `error` | an error message (`message`) | if something fails after the stream has started |
         | `done` | no data | once, at the end |
 
+        ## The events in detail
+
+        This is exactly what each event looks like on the wire (the values are illustrative). Every event is the
+        text `data: `, then the JSON, then an empty line:
+
+        ```text
+        data: {"type": "sources", "sources": [{"title": "Academic calendar", "url": null, "article_no": null, "source": "academic-calendar.pdf"}], "session_id": "Qx9aB3dE5fGh7JkL"}
+
+        data: {"type": "token", "token": "The "}
+
+        data: {"type": "redact", "message": "I cannot help with that."}
+
+        data: {"type": "error", "message": "Something went wrong. Please try again."}
+
+        data: {"type": "done"}
+        ```
+
+        | Field | In event | Meaning |
+        |---|---|---|
+        | `type` | all | the kind of event: `sources`, `token`, `redact`, `error` or `done` |
+        | `sources` | `sources` | a list of sources; it can be empty |
+        | `session_id` | `sources` | the identifier of the conversation; keep it for the next question |
+        | `token` | `token` | the next piece of text; join the pieces in the order they arrive |
+        | `message` | `redact`, `error` | the replacement text, or the error text |
+
+        A client should ignore events with an unknown `type`, so that a newer server can add new kinds of events
+        without breaking an older client.
+
         ## Order of events
 
         The order is always the same: `sources`, a series of `token`, `redact` if needed, and `done`
@@ -210,11 +366,18 @@ paths:
         without `done`, the answer is incomplete and should be treated as failed. When `redact`
         arrives, what has already been displayed is replaced with the message from the event.
 
+        | Moment of the failure | What the client sees | What to do |
+        |---|---|---|
+        | before the stream starts | an HTTP status such as `403`, `422`, `429`, `503` | handle the status; no events arrive |
+        | right after the stream starts (for example the search is unavailable) | status `200`, then an `error` event | show the message from the event |
+        | in the middle of the answer | an `error` event, or the connection is cut | keep or discard the partial text; treat the answer as failed |
+        | the answer must not remain | a `redact` event | replace everything shown so far with `message` |
+
         ## Continuing a conversation
 
         The first question is sent without a `session_id`. Take the `session_id` from the `sources`
         event and send it with every following question, so that the assistant sees the previous
-        exchanges and understands "А колку чини?" ("And how much does it cost?") as a continuation.
+        exchanges and understands "And how much does it cost?" as a continuation.
 
         ## Reading from JavaScript
 
@@ -258,10 +421,24 @@ paths:
         }
         ```
 
+        Two details of this code matter. The network does not respect the borders of the events, so a chunk can
+        contain half of an event, or two and a half. That is why the unfinished part is kept in `remainder` and
+        completed by the next chunk. And `{ stream: true }` makes the decoder keep an unfinished character (a
+        Cyrillic letter takes two bytes) until its second half arrives.
+
+        ## A checklist for a client
+
+        * Send the question as JSON with `Content-Type: application/json`.
+        * Check the HTTP status before you read the stream.
+        * Join the `token` pieces in order, and keep the `session_id` from the `sources` event.
+        * Handle `error` and `redact` too, not only `token`.
+        * Treat a stream that ends without `done` as failed.
+        * Escape the text before you insert it into a page, because it is Markdown from a model.
+
         ## A note about "Test it"
 
         The test button most likely shows the answer only after the stream has finished. To see the
-        real streaming, use `curl -N` (the example on the right) or the widget itself. If the stream
+        real streaming, use `curl -N` (the example in the code samples of this endpoint) or the widget itself. If the stream
         arrives all at once in your own setup, the most common cause is a proxy (for example Nginx)
         that buffers the response. In the Docker and Nginx variant this is solved with
         `proxy_buffering off` on `location /chat/stream`.
@@ -275,28 +452,41 @@ paths:
             curl -N -X POST https://eftimovdaniel-askugd.hf.space/chat/stream \
               -H "Content-Type: application/json" \
               -H "X-API-Key: <key>" \
-              -d '{"question": "Кога е рокот за пријава на испити?"}'
+              -d '{"question": "When is the deadline to register for exams?"}'
+        - lang: bash
+          label: curl (streaming, continuing a conversation)
+          source: |
+            curl -N -X POST https://eftimovdaniel-askugd.hf.space/chat/stream \
+              -H "Content-Type: application/json" \
+              -H "X-API-Key: <key>" \
+              -d '{"question": "And how much does it cost?", "session_id": "Qx9aB3dE5fGh7JkL"}'
       requestBody:
         required: true
+        description: |
+          The same body as `/chat`: the question and, for a follow-up, the `session_id` from the
+          `sources` event of the previous answer.
         content:
           application/json:
             schema:
               $ref: "#/components/schemas/ChatRequest"
             example:
-              question: Кога е рокот за пријава на испити?
+              question: When is the deadline to register for exams?
       responses:
         "200":
-          description: A stream of events (`text/event-stream`).
+          description: |
+            A stream of events (`text/event-stream`). The connection stays open while the answer is written and
+            closes after the `done` event. An error that happens after this point arrives as an `error` event,
+            because the status `200` has already been sent.
           content:
             text/event-stream:
               schema:
                 type: string
               example: |
-                data: {"type": "sources", "sources": [{"title": "Академски календар", "url": null, "article_no": null, "source": "akademski-kalendar.pdf"}], "session_id": "Qx9aB3dE5fGh7JkL"}
+                data: {"type": "sources", "sources": [{"title": "Academic calendar", "url": null, "article_no": null, "source": "academic-calendar.pdf"}], "session_id": "Qx9aB3dE5fGh7JkL"}
 
-                data: {"type": "token", "token": "Рокот "}
+                data: {"type": "token", "token": "The "}
 
-                data: {"type": "token", "token": "за пријава е…"}
+                data: {"type": "token", "token": "registration deadline is…"}
 
                 data: {"type": "done"}
         "403":
@@ -307,6 +497,18 @@ paths:
           $ref: "#/components/responses/ValidationError"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+        "503":
+          description: |
+            The service temporarily cannot answer before the stream starts, for example the quota of calls to the
+            model is spent. Try again later. (A failure after the stream has started arrives as an `error` event
+            instead.) The message `Сервисот е привремено преоптоварен. Обиди се подоцна.` means "The service is
+            temporarily overloaded. Try again later."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                detail: Сервисот е привремено преоптоварен. Обиди се подоцна.
   /health:
     get:
       tags: [Monitoring]
@@ -318,7 +520,20 @@ paths:
 
         Returns `ok` if the process is alive. It does not check Qdrant, so it can be `ok` while the
         database is unavailable. For readiness, use `/ready`.
+
+        **When to use it.** As a "liveness" check: is the process running at all. If this check fails, the process
+        should be restarted. It needs no key and does no real work, so it is safe to call often.
+
+        | Check | Tells you |
+        |---|---|
+        | `/health` | the process is alive |
+        | `/ready` | the process is alive **and** Qdrant responds |
       security: []
+      x-codeSamples:
+        - lang: bash
+          label: curl
+          source: |
+            curl http://127.0.0.1:8000/health
       responses:
         "200":
           description: The process is running.
@@ -341,7 +556,21 @@ paths:
 
         Checks whether Qdrant responds. Use it for a load balancer and for the Docker HEALTHCHECK.
         Note that an empty database is also "ready": the check only confirms that Qdrant answers.
+
+        **When to use it.** As a "readiness" check: can this instance answer questions right now. Without Qdrant the
+        assistant cannot search the documents, so a failed check means that traffic should not be sent to this
+        instance until it recovers. The process itself does not need to be restarted for that reason alone.
+
+        | Result | Meaning |
+        |---|---|
+        | `200` with `ready` | Qdrant responds; the instance can answer |
+        | `503` with `not ready` | Qdrant is not available; questions will fail |
       security: []
+      x-codeSamples:
+        - lang: bash
+          label: curl
+          source: |
+            curl -i http://127.0.0.1:8000/ready
       responses:
         "200":
           description: Qdrant responds.
@@ -354,7 +583,7 @@ paths:
                     type: string
                     example: ready
         "503":
-          description: Qdrant is not available.
+          description: Qdrant is not available. Do not send traffic to this instance until it recovers.
           content:
             application/json:
               schema:
@@ -375,8 +604,30 @@ paths:
         The number of requests, errors, the average processing time and the statistics of the answer
         cache. It is closed by default: if `API_ACCESS_KEY` is not set on the server, the response
         is `403`.
+
+        **Who can call it.** Only a caller that sends the correct `X-API-Key`. Unlike `/chat`, an allowed `Origin`
+        is not enough here, because the metrics are meant for administrators.
+
+        | Situation | Status |
+        |---|---|
+        | `API_ACCESS_KEY` is not set on the server | `403` (the endpoint is closed) |
+        | the key is missing or wrong | `401` |
+        | the key is correct | `200` with the metrics |
+
+        **How to read the numbers.**
+
+        * `errors` divided by `requests` is the share of failed requests (status 500 or higher).
+        * `avg_latency_ms` is the average time to process a request, in milliseconds. Answers that need the model
+          are slower than answers from the cache.
+        * `cache_hit_rate` is `cache_hits` divided by the total of hits and misses, from 0 to 1.
+        * `cache_backend` tells where the cache lives: in the memory of the process or in Redis.
       security:
         - ApiKeyAuth: []
+      x-codeSamples:
+        - lang: bash
+          label: curl
+          source: |
+            curl http://127.0.0.1:8000/metrics -H "X-API-Key: <key>"
       responses:
         "200":
           description: Metrics.
@@ -386,8 +637,8 @@ paths:
                 $ref: "#/components/schemas/Metrics"
         "401":
           description: |
-            The `X-API-Key` is invalid or missing. The message `Невалиден API клуч` means
-            "Invalid API key".
+            The `X-API-Key` is invalid or missing. Send the correct key in the header. The message
+            `Невалиден API клуч` means "Invalid API key".
           content:
             application/json:
               schema:
@@ -396,7 +647,8 @@ paths:
                 detail: Невалиден API клуч
         "403":
           description: |
-            `API_ACCESS_KEY` is not set on the server, so the metrics are closed. The message
+            `API_ACCESS_KEY` is not set on the server, so the metrics are closed. This is a setting of the server,
+            not a mistake in the request: the administrator has to set the key first. The message
             means "Metrics are closed: set API_ACCESS_KEY".
           content:
             application/json:
@@ -413,17 +665,26 @@ components:
       description: |
         A secret key of the server (`API_ACCESS_KEY`). It is used by administrators and scripts.
         The widget does not use a key: it proves itself through the `Origin` header.
+
+        Keep the key secret. Never put it in code that runs in a browser or in a public repository, because anyone
+        who sees it can use the service as an administrator.
   schemas:
     ChatRequest:
       type: object
       required: [question]
+      description: |
+        The body of a question. Only `question` is required. `session_id` is sent only for a follow-up question in
+        a conversation that has already started.
       properties:
         question:
           type: string
           minLength: 1
           maxLength: 1000
-          description: The student's question. Control characters are removed and it is truncated.
-          example: Кога е рокот за пријава на испити?
+          description: |
+            The student's question. Control characters are removed and it is truncated. An empty question, or one
+            longer than 1000 characters, is rejected with `422`. Short, specific questions work best, for example
+            one deadline or one procedure at a time.
+          example: When is the deadline to register for exams?
         session_id:
           type: string
           nullable: true
@@ -432,41 +693,64 @@ components:
           description: |
             The identifier of the conversation. Send what you received in the previous answer.
             If you do not have it, or it is invalid, the server issues a new one.
+            Allowed characters: letters, digits, `_` and `-`, from 8 to 64 characters in total.
+            Treat it as an opaque value and do not build it yourself.
           example: Qx9aB3dE5fGh7JkL
     Source:
       type: object
       required: [title, source]
+      description: |
+        One document or page that the answer was based on. Show the `title` to the person, and make it a link
+        when there is a `url`.
       properties:
         title:
           type: string
           description: The title of the document or the page.
+          example: Academic calendar
         url:
           type: string
           nullable: true
-          description: A link to the source, if there is one.
+          description: |
+            A link to the source, if there is one. It can be `null` for a document that has no public address.
+            Check that a link points to a site you trust before you open it.
+          example: https://www.ugd.edu.mk/
         article_no:
           type: string
           nullable: true
-          description: The article of the document, if recognized.
+          description: |
+            The article of the document, if recognized (for example for a regulation). It is `null` for
+            documents that are not divided into articles.
         source:
           type: string
-          description: The internal name of the source (a file or a URL).
+          description: |
+            The internal name of the source (a file or a URL). It identifies the document inside the system
+            and is not meant to be shown to students.
+          example: academic-calendar.pdf
     ChatResponse:
       type: object
       required: [answer, sources, session_id]
+      description: The complete answer to a question, returned by `POST /chat`.
       properties:
         answer:
           type: string
-          description: The text of the answer (Markdown).
+          description: |
+            The text of the answer (Markdown). It can contain bold text, headings and lists. It comes from a
+            language model, so treat it as untrusted text and escape HTML before you insert it into a page.
         sources:
           type: array
+          description: |
+            The sources the answer was based on, usually at most a few. It can be empty, for example for a
+            greeting or a refusal.
           items:
             $ref: "#/components/schemas/Source"
         session_id:
           type: string
-          description: The identifier of the conversation for the following questions.
+          description: |
+            The identifier of the conversation for the following questions. Send it back with the next question
+            to continue the same conversation.
     Metrics:
       type: object
+      description: Internal counters of the service, returned by `GET /metrics`.
       properties:
         requests:
           type: integer
@@ -482,13 +766,16 @@ components:
           description: The number of entries in the cache (`-1` for Redis).
         cache_hits:
           type: integer
+          description: How many times an answer was found in the cache.
         cache_misses:
           type: integer
+          description: How many times an answer was not in the cache and had to be produced.
         cache_hit_rate:
           type: number
           description: The share of hits from 0 to 1.
         cache_backend:
           type: string
+          description: Where the cache lives, in the memory of the process or in Redis.
           enum: [memory, redis]
       example:
         requests: 128
@@ -501,11 +788,18 @@ components:
         cache_backend: memory
     Error:
       type: object
+      description: |
+        The shape of most error responses: one field with a human-readable message. The message is for people, so
+        do not build program logic on its exact text. Use the HTTP status instead.
       properties:
         detail:
           type: string
+          description: A short message about what went wrong.
     ValidationError:
       type: object
+      description: |
+        The shape of a `422` response. It is produced by Pydantic, so the messages are in English. `detail` is a
+        list, because several fields can be wrong at once.
       properties:
         detail:
           type: array
@@ -514,20 +808,28 @@ components:
             properties:
               type:
                 type: string
+                description: The kind of problem, for example `string_too_long`.
               loc:
                 type: array
+                description: |
+                  The place of the problem: where the value is (`body`) and which field (for example `question`).
                 items:
                   oneOf:
                     - type: string
                     - type: integer
               msg:
                 type: string
+                description: A message that describes the problem.
               input: {}
   responses:
     Forbidden:
       description: |
         Access is not allowed (an unknown `Origin` and no valid `X-API-Key`). The message
         `Пристапот не е дозволен.` means "Access is not allowed."
+
+        **How to fix it.** From a browser: the address of the page that sends the request must be in `CORS_ORIGINS`
+        on the server (with the protocol and without a slash at the end, for example `https://www.ugd.edu.mk`).
+        From a script or `curl`: send a valid `X-API-Key`.
       content:
         application/json:
           schema:
@@ -536,7 +838,9 @@ components:
             detail: Пристапот не е дозволен.
     TooLarge:
       description: |
-        The body of the request is larger than 64 KiB. The message `Барањето е преголемо` means
+        The body of the request is larger than 64 KiB. This check exists only when the system runs locally or on
+        Docker (with `main.py`); the production Space does not return it. A normal question is far below this
+        size, so the usual cause is a wrong body. The message `Барањето е преголемо` means
         "The request is too large."
       content:
         application/json:
@@ -548,6 +852,10 @@ components:
       description: |
         An invalid request (an empty or too long question, an invalid `session_id`). The Pydantic
         message is in English.
+
+        **How to fix it.** Read `detail[].loc` to see which field is wrong, and `detail[].msg` for the reason. The
+        most common causes are an empty `question`, a `question` longer than 1000 characters, and a `session_id`
+        that does not match the allowed pattern.
       content:
         application/json:
           schema:
@@ -562,6 +870,9 @@ components:
       description: |
         The limit per IP (300 per minute) or per session (20 per minute) is exceeded. The message
         `Премногу барања — обиди се за минута` means "Too many requests, try again in a minute."
+
+        **How to react.** Wait about a minute and try again. A client that gets this status repeatedly should slow
+        down instead of retrying at once, because immediate retries only keep the limit exceeded.
       content:
         application/json:
           schema:
