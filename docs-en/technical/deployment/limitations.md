@@ -78,7 +78,7 @@ Each limitation points to the page where it is explained in more detail.
 **Consequences.**
 
 * Personal questions ("my exam", "my grade") cannot be answered. Only general questions about the rules are possible.
-* A session identifier stolen from `sessionStorage` in someone else's browser still works (see [Security](../security/security.md)).
+* A session identifier stolen from `sessionStorage` in someone else's browser still works (see [Security](../backend/security/security.md)).
 
 **Why it is accepted.** It is a compromise for the sake of availability: future students can ask without creating an account.
 
@@ -138,18 +138,18 @@ These are concrete things that were verified in the code and are not fixed. Each
 
 | Weakness | Consequence | Explained in |
 |---|---|---|
-| The Space starts `app.py`, not `main.py` | no `413`, `X-Request-ID`, `/health`, `/ready`, `/metrics`, startup warnings or warm-up | [Hugging Face Space](hugging-face-space.md) |
-| The Gradio page calls `odgovori` without `guard` | a path to the model with no per-IP or per-session limit and no `Origin` check (the budget still applies) | [Hugging Face Space](hugging-face-space.md) |
-| `guard` uses `session_id` before checking its signature | made-up identifiers bypass the session limit | [Threat model](../security/threat-model.md) |
-| The memory cleanup in `RateLimiter` deletes nothing | with many different keys, memory grows | [Rate limiting](../security/rate-limiting.md) |
-| Invisible characters (`\u200b` and so on) are not removed | the injection regular expressions can be bypassed | [Prompt injection](../security/prompt-injection.md) |
-| The document title is not escaped in `<doc source="…">` | a title from a source can break the format of the context | [Prompt injection](../security/prompt-injection.md) |
-| Two copies of the injection regular expression and of the fingerprints | changing one does not change the other, and the lists differ | [Prompt injection](../security/prompt-injection.md) |
-| `\w*` in `promptGuard.ts` does not recognize Cyrillic | the client-side "system prompt" filter does not work (the server catches it) | [Prompt injection](../security/prompt-injection.md) |
-| The widget allows 2000 characters, the server 1000 | a question of 1001 to 2000 characters gets a `422` error | [Input protection](../security/input-protection.md) |
+| The Space starts `app.py`, not `main.py` | no `413`, `X-Request-ID`, `/health`, `/ready`, `/metrics`, startup warnings or warm-up | [Hugging Face Space](production-docker-nginx.md) |
+| The Gradio page calls `odgovori` without `guard` | a path to the model with no per-IP or per-session limit and no `Origin` check (the budget still applies) | [Hugging Face Space](production-docker-nginx.md) |
+| `guard` uses `session_id` before checking its signature | made-up identifiers bypass the session limit | [Threat model](../backend/security/threat-model.md) |
+| The memory cleanup in `RateLimiter` deletes nothing | with many different keys, memory grows | [Rate limiting](../backend/security/rate-limiting.md) |
+| Invisible characters (`\u200b` and so on) are not removed | the injection regular expressions can be bypassed | [Prompt injection](../backend/security/prompt-injection.md) |
+| The document title is not escaped in `<doc source="…">` | a title from a source can break the format of the context | [Prompt injection](../backend/security/prompt-injection.md) |
+| Two copies of the injection regular expression and of the fingerprints | changing one does not change the other, and the lists differ | [Prompt injection](../backend/security/prompt-injection.md) |
+| `\w*` in `promptGuard.ts` does not recognize Cyrillic | the client-side "system prompt" filter does not work (the server catches it) | [Prompt injection](../backend/security/prompt-injection.md) |
+| The widget allows 2000 characters, the server 1000 | a question of 1001 to 2000 characters gets a `422` error | [Input protection](../backend/security/input-protection.md) |
 | `LLM_RETRIES` is not used | changing the variable has no effect | [Configuration](configuration.md) |
-| CORS is written in `app.py`, and `CORS_ORIGINS` is a second list | a new origin has to be added in two places | [Hugging Face Space](hugging-face-space.md) |
-| The English text `act as a` is removed at ingestion | a piece of a document loses content | [Prompt injection](../security/prompt-injection.md) |
+| CORS is written in `app.py`, and `CORS_ORIGINS` is a second list | a new origin has to be added in two places | [Hugging Face Space](production-docker-nginx.md) |
+| The English text `act as a` is removed at ingestion | a piece of a document loses content | [Prompt injection](../backend/security/prompt-injection.md) |
 
 {% hint style="info" %}
 Some of these may already be fixed by the time you read this page. The date of the check is December 2026, and before relying on a row it is advisable to open the corresponding code.

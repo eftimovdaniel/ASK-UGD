@@ -252,7 +252,7 @@ The pieces from the two variants are merged by `id`, keeping the best score. The
 
 ## Budget and errors
 
-The two helper calls pass through `consume_llm()` and are counted in the global hourly and daily limit ([Rate limiting](../security/rate-limiting.md)). But when the limit is exhausted, the two behave differently:
+The two helper calls pass through `consume_llm()` and are counted in the global hourly and daily limit ([Rate limiting](security/rate-limiting.md)). But when the limit is exhausted, the two behave differently:
 
 | Call              | When the budget is exhausted                                   | When the call fails   |
 | ----------------- | -------------------------------------------------------------- | --------------------- |
@@ -267,7 +267,7 @@ A second difference: `rewrite_query` passes `**llm_extra()` (for `gpt-oss`, `rea
 
 Both calls send the model text from the student, so this is one more place where text enters the LLM. The risk is small, because the output is never shown to the user. The rewritten question and the translation are used only as text for searching and reranking. So an injection in these calls, at worst, spoils the search for that one question.
 
-But there is a difference in the checking: the output of `rewrite` is limited (3 to 300 characters, without quotation marks), and the output of `translate` is not checked at all, except that it is limited to 200 tokens. The question that reaches both calls has already been cleaned with `sanitize_question` ([Protection against prompt injection](../security/prompt-injection.md)).
+But there is a difference in the checking: the output of `rewrite` is limited (3 to 300 characters, without quotation marks), and the output of `translate` is not checked at all, except that it is limited to 200 tokens. The question that reaches both calls has already been cleaned with `sanitize_question` ([Protection against prompt injection](security/prompt-injection.md)).
 
 ## The cache key uses the same transliteration
 

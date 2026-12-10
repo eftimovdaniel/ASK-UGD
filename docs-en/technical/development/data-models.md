@@ -8,7 +8,7 @@ description: "All the structures that flow through AskUGD, from a document to an
 
 This page lists all the structures that flow through the system, from a document to an SSE event. For each one it says what it is, which step creates it, what its fields hold, and gives an example. The values come from the code (`app/models/schemas.py`, `app/core/pipeline.py`, `ingestion/`).
 
-> Related: [Development overview](development-overview.md) · [The Qdrant collection](../backend/qdrant-collection.md) · [API conventions](../api/conventions.md)
+> Related: [Development overview](development-overview.md) · [The Qdrant collection](../backend/qdrant-collection.md) · [API conventions](../backend/api/conventions.md)
 
 ## At a glance
 
@@ -230,7 +230,7 @@ The secret is `SESSION_SECRET` (see [Configuration](../deployment/configuration.
 | In memory | `dict[str, deque[float]]` (the times of the requests) | `ip:<address>`, `s:<session>` |
 | Redis | a counter with a TTL | `rl:ip:<address>`, `rl:s:<session>` |
 
-More on [Rate limiting](../security/rate-limiting.md).
+More on [Rate limiting](../backend/security/rate-limiting.md).
 
 ## 13. The conversation history
 

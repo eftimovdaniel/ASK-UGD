@@ -8,7 +8,7 @@ description: "How AskUGD is tested: the test pyramid, what is tested and why, au
 
 This page explains **what is tested, at which level, and how to judge the result**. The system has three areas of risk: the search (does it find the right passages), security (do the controls hold) and the answers (are they correct and free of made-up content). Each has its own way of testing, because none of them is covered by an ordinary unit test alone.
 
-> Related: [Test plan: ready-made tests](test-plan.md) · [Development overview](development-overview.md) · [Ingesting and refreshing](../backend/ingestion-and-refresh.md) · [Security](../security/security.md) · [Deployment](../deployment/deployment.md)
+> Related: [Test plan: ready-made tests](test-plan.md) · [Development overview](development-overview.md) · [Ingesting and refreshing](../backend/ingestion-and-refresh.md) · [Security](../backend/security/security.md) · [Deployment](../deployment/deployment.md)
 
 {% hint style="info" %}
 The code of the tests and the commands to run them are on the [Test plan](test-plan.md) page. This page is the reasoning: what to test, how often, and how to read the result.
@@ -177,7 +177,7 @@ Most of these are covered by automatic tests (see the [Test plan](test-plan.md))
 **Watch out.**
 
 {% hint style="warning" %}
-`413`, `/metrics` and some of the other checks exist in `main.py`, but not on the production Space, which starts `app.py`. Test them locally or on the Docker/Nginx setup, not on the Space (see [Production: Hugging Face Space](../deployment/hugging-face-space.md)).
+`413`, `/metrics` and some of the other checks exist in `main.py`, but not on the production Space, which starts `app.py`. Test them locally or on the Docker/Nginx setup, not on the Space (see [Production, Docker and Nginx](../deployment/production-docker-nginx.md)).
 {% endhint %}
 
 ## 6. Qualitative testing of answers

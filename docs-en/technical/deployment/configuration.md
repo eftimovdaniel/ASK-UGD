@@ -167,7 +167,7 @@ How many questions fit in the budget depends on the cache and on the language of
 questions = H / ( (1 − h) × c )
 ```
 
-`H` is the limit, `h` is the share of cache hits, and `c` is the average number of calls per question (1 to 3). For example, with `H = 100`, `h = 0.3` and `c = 1.2`, about 119 questions per hour fit. More on [Capacity and performance](capacity-and-performance.md) and [Rate limiting](../security/rate-limiting.md).
+`H` is the limit, `h` is the share of cache hits, and `c` is the average number of calls per question (1 to 3). For example, with `H = 100`, `h = 0.3` and `c = 1.2`, about 119 questions per hour fit. More on [Capacity and performance](capacity-and-performance.md) and [Rate limiting](../backend/security/rate-limiting.md).
 
 ### Database (Qdrant) and Redis
 
@@ -206,7 +206,7 @@ Changing the embedding model (or `DENSE_DIM`) makes the existing collection inco
 | `API_ACCESS_KEY` | a key for access without an allowed `Origin` and for `/metrics` | without a key `/metrics` returns `403`, with a wrong key `401` |
 | `CORS_ORIGINS` | the list of allowed widget addresses | without a trailing slash |
 
-`/chat` is allowed when the `Origin` is in `CORS_ORIGINS` or when a correct `X-API-Key` is sent. Otherwise it returns `403`. The key is compared with `hmac.compare_digest`. More on [Security](../security/security.md).
+`/chat` is allowed when the `Origin` is in `CORS_ORIGINS` or when a correct `X-API-Key` is sent. Otherwise it returns `403`. The key is compared with `hmac.compare_digest`. More on [Security](../backend/security/security.md).
 
 **CORS on the Space is in two places.** The addresses are written both in `app.py` (`allow_origins`) and in the `CORS_ORIGINS` variable. A new address must be added to both, and then published. An illustration of the list in `app.py` (the exact code may differ):
 
@@ -304,7 +304,7 @@ SESSION_SECRET не е поставен          (SESSION_SECRET is not set)
 The hosts `localhost`, `127.0.0.1`, `::1` and `qdrant` are considered local, so there is no key warning for them. Read each warning and decide whether it is intentional.
 
 {% hint style="warning" %}
-The Space starts `app.py`, not `main.py`, so these warnings are not written there. Check the variables by hand ([Production: Hugging Face Space](hugging-face-space.md)).
+The Space starts `app.py`, not `main.py`, so these warnings are not written there. Check the variables by hand ([Production, Docker and Nginx](production-docker-nginx.md)).
 {% endhint %}
 
 ## Checking the effective configuration
@@ -388,6 +388,6 @@ More about debugging is on [Problems and checklist](problems-and-checklist.md).
 ## Related pages
 
 * [Deployment](deployment.md): an overview of all the ways to run the system.
-* [Production: Hugging Face Space](hugging-face-space.md): where and how the Secrets are set.
+* [Production, Docker and Nginx](production-docker-nginx.md): where and how the Secrets are set.
 * [Production: Docker and Nginx](production-docker-nginx.md): compose, Nginx and HTTPS.
-* [Security](../security/security.md): what the keys and CORS protect.
+* [Security](../backend/security/security.md): what the keys and CORS protect.

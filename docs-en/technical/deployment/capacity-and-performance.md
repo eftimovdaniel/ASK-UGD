@@ -62,7 +62,7 @@ That is all: the number of requests, errors, the **average** latency and the cac
 There are two important limitations:
 
 * **The latency of streaming is not the real one.** The meter is a middleware around the whole request, but with `/chat/stream` the response "starts" immediately (`StreamingResponse`), while the search and the generation run afterwards, as the generator is consumed. The average therefore mostly describes the short routes, not the time a student actually waits.
-* **On the production Space, `/metrics` does not exist.** The Space does not load `main.py` ([Production: Hugging Face Space](hugging-face-space.md)), so the metrics are not collected at all.
+* **On the production Space, `/metrics` does not exist.** The Space does not load `main.py` ([Production, Docker and Nginx](production-docker-nginx.md)), so the metrics are not collected at all.
 
 For a real picture, measure from the outside.
 
@@ -125,7 +125,7 @@ Three notes on reading the results:
 
 ## Model quota capacity
 
-This is the real bottleneck. The budget (`LLM_MAX_CALLS_PER_HOUR`, `LLM_MAX_CALLS_PER_DAY`) counts **calls**, not questions (see [Rate limiting](../security/rate-limiting.md)). The number of questions that fit in the quota is:
+This is the real bottleneck. The budget (`LLM_MAX_CALLS_PER_HOUR`, `LLM_MAX_CALLS_PER_DAY`) counts **calls**, not questions (see [Rate limiting](../backend/security/rate-limiting.md)). The number of questions that fit in the quota is:
 
 ```text
 questions = H / ( (1 − h) × c )

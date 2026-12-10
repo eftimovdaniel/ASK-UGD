@@ -19,7 +19,7 @@ The picture follows the request from the widget to the answer. First what is tec
 | The internal instructions (system prompt) | revealing them makes the next attack easier           | [Prompt injection](prompt-injection.md)                                |
 | The model quota                     | it is limited                                               | [Rate limiting](rate-limiting.md)                                      |
 | Availability                        | the service is for all students, not for one                | [Rate limiting](rate-limiting.md)                                      |
-| The content of the database         | a poisoned document gives a poisoned answer for everyone    | [Ingesting and refreshing](../backend/ingestion-and-refresh.md)        |
+| The content of the database         | a poisoned document gives a poisoned answer for everyone    | [Ingesting and refreshing](../ingestion-and-refresh.md)        |
 | The API key and the session secret  | access and identity                                         | [Input protection](input-protection.md)                                |
 | The internal metrics                | they show how the system works                              | [Input protection](input-protection.md)                                |
 | The privacy of the students         | the questions go to an external model provider              | "What the system does not claim"                                       |

@@ -6,7 +6,7 @@ description: "Developer overview of AskUGD: technology stack, layers, module map
 
 This page is for someone who is going to change the code: how the project is organized, how the modules depend on each other, and where to start for a particular change. Read it once from top to bottom, then come back to the tables ([3](#3-module-map), [9](#9-where-to-start)) when you need them.
 
-> Related: [Architecture](../backend/layers-and-modules.md) · [Data models](data-models.md) · [Extension guide](extending.md) · [Design decisions](design-decisions.md) · [Testing](testing.md) · [Test plan](test-plan.md)
+> Related: [Architecture](../overview/layers-and-modules.md) · [Data models](data-models.md) · [Extension guide](extending.md) · [Design decisions](design-decisions.md) · [Testing](testing.md) · [Test plan](test-plan.md)
 
 ## At a glance
 
@@ -194,7 +194,7 @@ pip install -r requirements.txt   # (for the API only: requirements-api.txt)
 - OCR needs the system package `tesseract` with the languages `mkd` and `eng`.
 
 {% hint style="warning" %}
-Locally the application is started through `main.py` (`./start.sh`). The production Space starts `app.py` instead, so something that works locally through `main.py` (for example an extra route or `/ready`) may not exist in production. See [Production: Hugging Face Space](../deployment/hugging-face-space.md).
+Locally the application is started through `main.py` (`./start.sh`). The production Space starts `app.py` instead, so something that works locally through `main.py` (for example an extra route or `/ready`) may not exist in production. See [Production, Docker and Nginx](../deployment/production-docker-nginx.md).
 {% endhint %}
 
 **If something does not start.**
@@ -268,7 +268,7 @@ Rules 1 to 3 protect users and data. A change that breaks any of them is a secur
 | change the style of the answer | `generator.py` (system prompt, language directive) | 20 questions by hand, in both languages |
 | add a security check | `security.py` | unit tests, and the rules in section 8 |
 | add an endpoint | `chat.py` | that it is protected if it is sensitive |
-| change the limits | `settings` | the [Rate limiting](../security/rate-limiting.md) page |
+| change the limits | `settings` | the [Rate limiting](../backend/security/rate-limiting.md) page |
 | replace the model | `.env`, `llm_extra()` | `eval/run_eval.py` and a manual check |
 
 Detailed recipes are on the [Extension guide](extending.md) page.
