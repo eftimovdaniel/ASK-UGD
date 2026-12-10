@@ -121,7 +121,7 @@ The Redis limiter is for several processes (workers). If Redis fails, it quietly
 
 ### How to change it
 
-The number of requests is changed with `RATE_LIMIT` (per session) and `RATE_LIMIT_IP` (per IP). The window of 60 seconds is built into the code (`window_seconds` in `security.py`). The allowed domains are `CORS_ORIGINS`, and behind nginx `TRUST_PROXY_HEADERS=true` and `TRUSTED_PROXY_HOPS` (how many proxy servers there are in front of the application) are turned on. There is more on [Access and sessions](../api/access-and-sessions.md) and [Rate limiting](../security/rate-limiting.md).
+The number of requests is changed with `RATE_LIMIT` (per session) and `RATE_LIMIT_IP` (per IP). The window of 60 seconds is built into the code (`window_seconds` in `security.py`). The allowed domains are `CORS_ORIGINS`, and behind nginx `TRUST_PROXY_HEADERS=true` and `TRUSTED_PROXY_HOPS` (how many proxy servers there are in front of the application) are turned on. There is more on [Access and sessions](api/access-and-sessions.md) and [Rate limiting](security/rate-limiting.md).
 
 ## 2. start_turn: preparing the turn
 
@@ -686,7 +686,7 @@ The reason for the difference is that with `/chat/stream` the HTTP status `200` 
 
 ### How to change it
 
-The general error message (`GENERIC_ERROR`) and the access message (`ACCESS_DENIED`) are in `chat.py`, and for the quota (`BUDGET_MSG`) in `budget.py`. The endpoints are described on [POST /chat](../api/chat.md) and [POST /chat/stream](../api/chat-stream.md).
+The general error message (`GENERIC_ERROR`) and the access message (`ACCESS_DENIED`) are in `chat.py`, and for the quota (`BUDGET_MSG`) in `budget.py`. The endpoints are described on [POST /chat](api/chat.md) and [POST /chat/stream](api/chat-stream.md).
 
 ## Important values in one place
 

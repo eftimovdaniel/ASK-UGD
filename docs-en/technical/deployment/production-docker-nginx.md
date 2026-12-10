@@ -7,7 +7,7 @@ description: "How to run AskUGD on your own server with Docker Compose and Nginx
 [← Back to Deployment](deployment.md)
 
 {% hint style="warning" %}
-This is not the production. The production is the Hugging Face Space ([Production: Hugging Face Space](hugging-face-space.md)). This page describes how the same system would be run on your own server, for example at UGD. `backend/Dockerfile` and `backend/docker-compose.yml` (for Qdrant and Redis) are real. The compose file with the backend and Nginx, the Nginx configuration and the commands for the certificate and the backup are my proposal and have not been tried on a real server. Where something is an assumption, it is said so.
+This is not the production. The production is the Hugging Face Space. This page describes how the same system would be run on your own server, for example at UGD. `backend/Dockerfile` and `backend/docker-compose.yml` (for Qdrant and Redis) are real. The compose file with the backend and Nginx, the Nginx configuration and the commands for the certificate and the backup are my proposal and have not been tried on a real server. Where something is an assumption, it is said so.
 {% endhint %}
 
 This page has two goals. The first is to answer the question "what would I have to do if the Space stops responding for me". The second is to serve as an explanation of the architecture: why Nginx stands in front of the application, why the database is not public, why the models are in the image. This is why it is longer than the other pages and can be read from top to bottom, like a guide. If you only want the commands, go to "The first run, step by step".
@@ -134,7 +134,7 @@ volumes:
 
 **Qdrant.** It uses the official image. The only thing configured is `volumes`: the data is in a named volume (`qdrant_data`), which survives deleting and recreating the container. There is no `ports`, so the database is not reachable from outside, and the backend finds it by the name `qdrant`. The `latest` tag is convenient to start with, but for predictability in production it is better to pin a version, because an upgrade of Qdrant can change the storage format.
 
-**Redis.** It serves the cache, the conversation history, the limiters and the budget of calls, shared between processes ([Rate limiting](../security/rate-limiting.md)). The `--appendonly yes` option writes every line to disk, but this is not critical: if Redis is lost, only the cache and the history are lost, which is not a catastrophe. It has a `healthcheck` (`redis-cli ping`), and the backend waits for it to become "healthy" before starting. For Qdrant there is no `healthcheck`, because it is not certain that its image has `curl` or `wget` inside. This is not a problem, because every network operation towards Qdrant is repeated up to three times (`_with_retries`), and `/ready` shows when the database really responds.
+**Redis.** It serves the cache, the conversation history, the limiters and the budget of calls, shared between processes ([Rate limiting](../backend/security/rate-limiting.md)). The `--appendonly yes` option writes every line to disk, but this is not critical: if Redis is lost, only the cache and the history are lost, which is not a catastrophe. It has a `healthcheck` (`redis-cli ping`), and the backend waits for it to become "healthy" before starting. For Qdrant there is no `healthcheck`, because it is not certain that its image has `curl` or `wget` inside. This is not a problem, because every network operation towards Qdrant is repeated up to three times (`_with_retries`), and `/ready` shows when the database really responds.
 
 **Backend.** `build: ./backend` builds the image from `backend/Dockerfile`. The most important thing is the `environment` block, which takes precedence over `env_file`. This way `backend/.env` stays the same for local development, and what has to be different for the container is changed. The most common mistake on the first run is exactly `QDRANT_URL`: in `.env` it usually says `http://localhost:6333`, but inside a container `localhost` is the backend itself, not Qdrant. This is why it is overridden to `http://qdrant:6333`. `REDIS_URL` is overridden for a similar reason. `TRUST_PROXY_HEADERS` and `TRUSTED_PROXY_HOPS: "0"` tell `_client_ip` that there is exactly one proxy (Nginx), and that it adds the real client at the right end of `X-Forwarded-For` ([Configuration](configuration.md)). `WEB_CONCURRENCY: "1"` is one process, for the reason of memory. The value `expose` means that port 8000 exists only in the internal network.
 
@@ -342,7 +342,7 @@ The procedure assumes an empty server with Docker, a domain that points to it, a
    ```
 
    The answer should arrive token by token, not all at once. Then also from the widget, from an allowed address.
-9. **Check the controls** ([Security](../security/security.md)): `/chat` without an `Origin` and a key should return `403`, `/metrics` without a key should return `403` or `401`, an oversized body should return `413`.
+9. **Check the controls** ([Security](../backend/security/security.md)): `/chat` without an `Origin` and a key should return `403`, `/metrics` without a key should return `403` or `401`, an oversized body should return `413`.
 
 ## Updating
 

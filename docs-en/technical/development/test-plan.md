@@ -25,7 +25,7 @@ The unit tests (23) were run against copies of the functions shown in the thesis
 | 6 | Evaluation | the hit rate of the search (threshold 80%) | script | slow | before a release |
 
 {% hint style="info" %}
-The API tests and the `curl` checks assume the application is started through `main.py` (for example `_MAX_BODY_BYTES` and `/metrics`). The production Space starts `app.py`, which does not have these routes and checks (see [Production: Hugging Face Space](../deployment/hugging-face-space.md)). Run them against a local `main.py`, not against the Space.
+The API tests and the `curl` checks assume the application is started through `main.py` (for example `_MAX_BODY_BYTES` and `/metrics`). The production Space starts `app.py`, which does not have these routes and checks (see [Production, Docker and Nginx](../deployment/production-docker-nginx.md)). Run them against a local `main.py`, not against the Space.
 {% endhint %}
 
 ## 1. Setup

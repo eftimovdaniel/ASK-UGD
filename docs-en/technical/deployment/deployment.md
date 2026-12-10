@@ -17,7 +17,7 @@ The only place where the two meet is Qdrant, the vector database.
 
 ## Three ways to run the system
 
-| | Local run | Production: Hugging Face Space | Alternative: Docker and Nginx |
+| | Local run | Production, Docker and Nginx | Alternative: Docker and Nginx |
 | --- | --- | --- | --- |
 | **Purpose** | development and testing | the real, public system | a proposal for your own server |
 | **Started through** | `start.sh` (the `main.py` application) | `app.py` | Docker image behind Nginx |
@@ -33,7 +33,7 @@ The most important thing to remember: production is the Hugging Face Space, and 
 | --- | --- |
 | I am running the system for the first time | Local run, then Configuration |
 | I want to understand every setting | Configuration |
-| I maintain the production | Production: Hugging Face Space, then Problems and checklist |
+| I maintain the production | Production, Docker and Nginx, then Problems and checklist |
 | Something does not work | Problems and checklist |
 | I want to run it on my own server | Alternative: Docker and Nginx, then Configuration |
 | The answers are slow or the load is growing | Optimization, then Capacity and performance |
@@ -42,7 +42,7 @@ The most important thing to remember: production is the Hugging Face Space, and 
 
 ## The pages in this group
 
-<table data-view="cards"><thead><tr><th></th><th></th><th data-hidden data-card-target data-type="content-ref"></th></tr></thead><tbody><tr><td><strong>Local run</strong></td><td>Qdrant and Redis with Docker, the backend with start.sh, checking /health and /ready.</td><td><a href="overview-and-local.md">overview-and-local.md</a></td></tr><tr><td><strong>Configuration</strong></td><td>All the environment variables and their default values, and which of them are safe to change.</td><td><a href="configuration.md">configuration.md</a></td></tr><tr><td><strong>Production: Hugging Face Space</strong></td><td>How the real production works, what is active and what is not, and how it is changed.</td><td><a href="hugging-face-space.md">hugging-face-space.md</a></td></tr><tr><td><strong>Alternative: Docker and Nginx</strong></td><td>A proposal for your own server. It is not a description of production.</td><td><a href="production-docker-nginx.md">production-docker-nginx.md</a></td></tr><tr><td><strong>Problems and checklist</strong></td><td>Debugging by layer and a checklist before going live.</td><td><a href="problems-and-checklist.md">problems-and-checklist.md</a></td></tr><tr><td><strong>Optimization</strong></td><td>The cache, streaming and what affects speed.</td><td><a href="optimization.md">optimization.md</a></td></tr><tr><td><strong>Capacity and performance</strong></td><td>How much it can serve and where the bottleneck is.</td><td><a href="capacity-and-performance.md">capacity-and-performance.md</a></td></tr><tr><td><strong>Limitations</strong></td><td>What the system does not solve and what should be known.</td><td><a href="limitations.md">limitations.md</a></td></tr><tr><td><strong>Ingesting and refreshing</strong></td><td>The procedure for new and changed documents, separate from deployment.</td><td><a href="../backend/ingestion-and-refresh.md">ingestion-and-refresh.md</a></td></tr></tbody></table>
+<table data-view="cards"><thead><tr><th></th><th></th><th data-hidden data-card-target data-type="content-ref"></th></tr></thead><tbody><tr><td><strong>Local run</strong></td><td>Qdrant and Redis with Docker, the backend with start.sh, checking /health and /ready.</td><td><a href="overview-and-local.md">overview-and-local.md</a></td></tr><tr><td><strong>Configuration</strong></td><td>All the environment variables and their default values, and which of them are safe to change.</td><td><a href="configuration.md">configuration.md</a></td></tr><tr><td><strong>Production, Docker and Nginx</strong></td><td>How the real production works, what is active and what is not, and how it is changed.</td><td><a href="production-docker-nginx.md">production-docker-nginx.md</a></td></tr><tr><td><strong>Alternative: Docker and Nginx</strong></td><td>A proposal for your own server. It is not a description of production.</td><td><a href="production-docker-nginx.md">production-docker-nginx.md</a></td></tr><tr><td><strong>Problems and checklist</strong></td><td>Debugging by layer and a checklist before going live.</td><td><a href="problems-and-checklist.md">problems-and-checklist.md</a></td></tr><tr><td><strong>Optimization</strong></td><td>The cache, streaming and what affects speed.</td><td><a href="optimization.md">optimization.md</a></td></tr><tr><td><strong>Capacity and performance</strong></td><td>How much it can serve and where the bottleneck is.</td><td><a href="capacity-and-performance.md">capacity-and-performance.md</a></td></tr><tr><td><strong>Limitations</strong></td><td>What the system does not solve and what should be known.</td><td><a href="limitations.md">limitations.md</a></td></tr><tr><td><strong>Ingesting and refreshing</strong></td><td>The procedure for new and changed documents, separate from deployment.</td><td><a href="../backend/ingestion-and-refresh.md">ingestion-and-refresh.md</a></td></tr></tbody></table>
 
 ## What is the same everywhere
 
@@ -64,12 +64,12 @@ Whichever way the system is run, a few things do not change:
 3. **The log is clean.** Read the warnings written at startup and ask yourself for each one whether it is intentional.
 4. **The data is there.** The number of points in the collection is above zero and reasonable.
 5. **An answer works.** Send a test question about a known document and check that the right source is cited.
-6. **Access is closed to others.** `/chat` without an allowed `Origin` returns `403`, and `/metrics` without a key returns `403` (see [Security](../security/security.md)).
+6. **Access is closed to others.** `/chat` without an allowed `Origin` returns `403`, and `/metrics` without a key returns `403` (see [Security](../backend/security/security.md)).
 
 The full, detailed checklist, with debugging by layer, is on the page Problems and checklist.
 
 ## Related pages
 
-* [Security](../security/security.md): what protects the system on a public address, and which variables must be set before going public.
+* [Security](../backend/security/security.md): what protects the system on a public address, and which variables must be set before going public.
 * [The Qdrant collection](../backend/qdrant-collection.md): the database, local Qdrant and Qdrant Cloud.
 * [Ingesting and refreshing](../backend/ingestion-and-refresh.md): how documents are added, changed and removed.

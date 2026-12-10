@@ -177,7 +177,7 @@ async def version() -> dict:
 If it is sensitive, protect it like `/metrics`: a key, `403` when the key is not configured, and `401` when the key is wrong.
 
 {% hint style="warning" %}
-A route added to `main.py` does not exist on the production Space, because the Space starts `app.py`, not `main.py` (see [Production: Hugging Face Space](../deployment/hugging-face-space.md)).
+A route added to `main.py` does not exist on the production Space, because the Space starts `app.py`, not `main.py` (see [Production, Docker and Nginx](../deployment/production-docker-nginx.md)).
 {% endhint %}
 
 ## 10. Tuning the thresholds

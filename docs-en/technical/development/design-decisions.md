@@ -8,7 +8,7 @@ description: "The key design decisions of AskUGD: for each one why it was made, 
 
 For each key decision, this page gives: **why** it was made, **what the alternative was**, and **what it costs**. The reasoning comes from the thesis. The alternatives marked "in general" are common solutions given for comparison, not something the thesis tested.
 
-> Related: [Development overview](development-overview.md) · [Architecture](../backend/layers-and-modules.md) · [Security](../security/security.md)
+> Related: [Development overview](development-overview.md) · [Architecture](../overview/layers-and-modules.md) · [Security](../backend/security/security.md)
 
 ## At a glance
 
@@ -63,7 +63,7 @@ Where explained: [Document ingestion](../backend/document-ingestion.md), [Proces
 
 ## Generation
 
-Where explained: [Question flow](../backend/question-flow.md), [Prompt injection](../security/prompt-injection.md).
+Where explained: [Question flow](../backend/question-flow.md), [Prompt injection](../backend/security/prompt-injection.md).
 
 | # | Decision | Reason |
 |---|---|---|
@@ -74,7 +74,7 @@ Where explained: [Question flow](../backend/question-flow.md), [Prompt injection
 
 ## Security
 
-Where explained: [Security](../security/security.md), [Threat model](../security/threat-model.md), [Rate limiting](../security/rate-limiting.md), [Input protection](../security/input-protection.md).
+Where explained: [Security](../backend/security/security.md), [Threat model](../backend/security/threat-model.md), [Rate limiting](../backend/security/rate-limiting.md), [Input protection](../backend/security/input-protection.md).
 
 | # | Decision | Reason |
 |---|---|---|

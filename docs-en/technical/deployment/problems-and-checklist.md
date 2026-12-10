@@ -6,7 +6,7 @@ description: "How to find the cause when an answer is bad or the system does not
 
 [← Back to Deployment](deployment.md)
 
-When something does not work, the question is usually "why", not "what". This page is organized around that: first a method for finding the layer where the problem is, then tables symptom by symptom, then what to read in the logs, and at the end two checklists, one for the Space (the production) and one for Docker on your own server. Many symptoms differ in the two places, because the Space starts `app.py`, not `main.py` ([Production: Hugging Face Space](hugging-face-space.md)), so wherever it matters, the labels "Space" and "local/Docker" keep them apart.
+When something does not work, the question is usually "why", not "what". This page is organized around that: first a method for finding the layer where the problem is, then tables symptom by symptom, then what to read in the logs, and at the end two checklists, one for the Space (the production) and one for Docker on your own server. Many symptoms differ in the two places, because the Space starts `app.py`, not `main.py` ([Production, Docker and Nginx](production-docker-nginx.md)), so wherever it matters, the labels "Space" and "local/Docker" keep them apart.
 
 ## Debugging by layer
 
@@ -146,7 +146,7 @@ This is the production.
 
 - [ ] `LLM_API_KEY`, `QDRANT_URL`, `QDRANT_API_KEY` are set (as Secrets)
 - [ ] `CORS_ORIGINS` is only the addresses of the widget and the documentation, without a trailing slash
-- [ ] `allow_origins` in `app.py` are the same addresses (two lists, see [Space](hugging-face-space.md))
+- [ ] `allow_origins` in `app.py` are the same addresses (two lists, see [Space](production-docker-nginx.md))
 - [ ] `API_ACCESS_KEY` and `SESSION_SECRET` are set (strong, random)
 - [ ] `TRUST_PROXY_HEADERS=true` and `TRUSTED_PROXY_HOPS` checked
 - [ ] `LLM_MAX_CALLS_PER_HOUR` and `LLM_MAX_CALLS_PER_DAY` are set (turned off by default)

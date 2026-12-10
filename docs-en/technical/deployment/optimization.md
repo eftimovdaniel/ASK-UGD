@@ -153,7 +153,7 @@ A generator (`yield`) means the server does **not hold** the whole answer in mem
 ### What to keep in mind
 
 * **The average latency from `/metrics` does not include the generation** for streaming, because the response "starts" immediately. For the real time to first token, measure from the outside (see [Capacity and performance](capacity-and-performance.md)).
-* **The text is sent before the final check of the answer.** If a leak is found afterwards, the stream ends with a `redact` event, and the client replaces the displayed message (see [Prompt injection](../security/prompt-injection.md)).
+* **The text is sent before the final check of the answer.** If a leak is found afterwards, the stream ends with a `redact` event, and the client replaces the displayed message (see [Prompt injection](../backend/security/prompt-injection.md)).
 
 ## 3. Model warm-up
 
@@ -169,7 +169,7 @@ The embedding and rerank models are heavy to load the first time. With warm-up t
 ### Limits
 
 * **A short window after a start.** Because the warm-up runs in the background, for the first few seconds after a start the models may not be ready. The fallback logic (rerank → `None`) covers this case for reranking.
-* **It does not run on the production Space.** Warm-up (`_warmup`) is part of the local start through `main.py`. The production Space starts `app.py`, so the first question after a wake-up still pays for loading e5, BM25 and the reranker (see [Capacity and performance](capacity-and-performance.md) and [Hugging Face Space](hugging-face-space.md)).
+* **It does not run on the production Space.** Warm-up (`_warmup`) is part of the local start through `main.py`. The production Space starts `app.py`, so the first question after a wake-up still pays for loading e5, BM25 and the reranker (see [Capacity and performance](capacity-and-performance.md) and [Hugging Face Space](production-docker-nginx.md)).
 
 ## Resilience
 
@@ -203,7 +203,7 @@ The metrics below are an illustrative example of the shape:
 ```
 
 {% hint style="info" %}
-This example only shows the shape. The real fields are: `requests`, `errors`, `avg_latency_ms`, `cache_size`, `cache_hits`, `cache_misses`, `cache_hit_rate`, `cache_backend` (see [GET /metrics](../api/metrics.md)). On the production Space, `/metrics` does not exist.
+This example only shows the shape. The real fields are: `requests`, `errors`, `avg_latency_ms`, `cache_size`, `cache_hits`, `cache_misses`, `cache_hit_rate`, `cache_backend` (see [GET /metrics](../backend/api/metrics.md)). On the production Space, `/metrics` does not exist.
 {% endhint %}
 
 ### How to read them
@@ -234,4 +234,4 @@ This example only shows the shape. The real fields are: `requests`, `errors`, `a
 * [Capacity and performance](capacity-and-performance.md): where the time goes, how to measure, and the model quota.
 * [Limitations](limitations.md): the cache is not cleared after an ingestion, and the metrics are modest.
 * [Rewrite and translation](../backend/rewrite-and-translation.md): what the cache does and does not cover.
-* [Prompt injection](../security/prompt-injection.md): the output check and the `redact` event during streaming.
+* [Prompt injection](../backend/security/prompt-injection.md): the output check and the `redact` event during streaming.
