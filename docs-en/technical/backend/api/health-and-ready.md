@@ -47,13 +47,13 @@ Two endpoints for monitoring and orchestration. They have no `guard`, because th
 **These endpoints exist only when the system is started with `main.py`** (locally, in Docker, or on Render). The production Hugging Face Space, started with `app.py`, does not have them and returns `404`. A `404` there is expected, not a sign of a fault.
 {% endhint %}
 
-{% openapi src="../../../openapi_en.yaml" path="/health" method="get" %}
-[openapi_en.yaml](../../../openapi_en.yaml)
-{% endopenapi %}
+{% openapi-operation spec="asked-api-en" path="/health" method="get" %}
+[OpenAPI asked-api-en](https://app.gitbook.com/o/0os4jHrtgOAu7IlZRWgD/settings/openapi)
+{% endopenapi-operation %}
 
-{% openapi src="../../../openapi_en.yaml" path="/ready" method="get" %}
-[openapi_en.yaml](../../../openapi_en.yaml)
-{% endopenapi %}
+{% openapi-operation spec="asked-api-en" path="/ready" method="get" %}
+[OpenAPI asked-api-en](https://app.gitbook.com/o/0os4jHrtgOAu7IlZRWgD/settings/openapi)
+{% endopenapi-operation %}
 
 ## 1. The difference
 

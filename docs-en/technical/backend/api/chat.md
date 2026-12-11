@@ -46,9 +46,9 @@ It returns a **finished answer** with its sources in one JSON response. It is us
 `/chat` and `/chat/stream` share the same logic in `pipeline.py` (`start_turn → plan → generate → commit`). `/chat` waits for the whole answer and returns it once; `/chat/stream` sends it piece by piece.
 {% endhint %}
 
-{% openapi src="../../../openapi_en.yaml" path="/chat" method="post" %}
-[openapi_en.yaml](../../../openapi_en.yaml)
-{% endopenapi %}
+{% openapi-operation spec="asked-api-en" path="/chat" method="post" %}
+[OpenAPI asked-api-en](https://app.gitbook.com/o/0os4jHrtgOAu7IlZRWgD/settings/openapi)
+{% endopenapi-operation %}
 
 ## 2. The path of a request
 

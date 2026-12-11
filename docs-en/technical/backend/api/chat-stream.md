@@ -47,9 +47,9 @@ It returns the answer **piece by piece** as Server-Sent Events (SSE). This is th
 The endpoint differs from `/chat` only in the way the answer is delivered. The security gate, the limits, the history of the conversation and the cleaning of the answer are exactly the same, because both go through `pipeline.py`.
 {% endhint %}
 
-{% openapi src="../../../openapi_en.yaml" path="/chat/stream" method="post" %}
-[openapi_en.yaml](../../../openapi_en.yaml)
-{% endopenapi %}
+{% openapi-operation spec="asked-api-en" path="/chat/stream" method="post" %}
+[OpenAPI asked-api-en](https://app.gitbook.com/o/0os4jHrtgOAu7IlZRWgD/settings/openapi)
+{% endopenapi-operation %}
 
 ## 1. The sequence of events
 
