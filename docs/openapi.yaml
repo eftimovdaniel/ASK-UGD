@@ -1,0 +1,465 @@
+openapi: 3.0.3
+info:
+  title: AskUGD API
+  version: 1.0.0
+  description: |
+    API на AskUGD, RAG асистент за студентите на Универзитетот „Гоце Делчев“ во Штип.
+
+    Виџетот на страницата на УГД користи само `POST /chat/stream`. `POST /chat` враќа ист одговор
+    одеднаш и служи за интеграции и тестирање. Ендпоинтите `/health` и `/ready` служат за следење,
+    а `/metrics` е затворен без `X-API-Key`.
+
+    **Пристап.** За `/chat` и `/chat/stream` доволно е едно од двете: заглавие `Origin` од дозволена
+    страница (`CORS_ORIGINS`) или валиден `X-API-Key`. Прелистувачот сам го праќа `Origin`, па ако
+    го тестирате ова овде од прелистувач, адресата на оваа документација мора да е во `CORS_ORIGINS`
+    на серверот, или внесете клуч преку копчето „Authorize“.
+servers:
+  - url: https://eftimovdaniel-askugd.hf.space
+    description: Продукција (Hugging Face Space)
+  - url: http://127.0.0.1:8000
+    description: Локален сервер (uvicorn)
+tags:
+  - name: Чат
+    description: Поставување прашања и добивање одговори со извори.
+  - name: Следење
+    description: Проверка на здравје, подготвеност и метрики.
+paths:
+  /chat:
+    post:
+      tags: [Чат]
+      operationId: chat
+      summary: Одговор на прашање (целосен JSON)
+      description: |
+        Го враќа целиот одговор одеднаш, заедно со изворите и идентификаторот на сесијата.
+        Тек: `start_turn → plan → (generate) → commit`. Пред обработката се извршува безбедносната
+        порта `guard`: проверка на пристапот (`Origin` или `X-API-Key`), па ограничување по IP
+        (300 барања на минута) и по сесија (20 на минута).
+
+        Првото прашање испратете го без `session_id`. Од одговорот земете го `session_id` и
+        вклучете го во следните прашања, за асистентот да го продолжи разговорот.
+      security:
+        - {}
+        - ApiKeyAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChatRequest"
+            examples:
+              prvo-prasanje:
+                summary: Прво прашање (без сесија)
+                value:
+                  question: Кога е рокот за пријава на испити?
+              prodolzenie:
+                summary: Продолжение на разговор
+                value:
+                  question: А колку чини?
+                  session_id: Qx9aB3dE5fGh7JkL
+      responses:
+        "200":
+          description: Успешен одговор.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatResponse"
+              example:
+                answer: Рокот за пријава на испити е наведен во академскиот календар…
+                sources:
+                  - title: Академски календар
+                    url: https://www.ugd.edu.mk/
+                    article_no: null
+                    source: akademski-kalendar.pdf
+                session_id: Qx9aB3dE5fGh7JkL
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "413":
+          $ref: "#/components/responses/TooLarge"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          description: Пребарувањето или моделот не се достапни, или е потрошен лимитот на повици.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                potroshen-limit:
+                  summary: Потрошен лимит
+                  value:
+                    detail: Сервисот е привремено преоптоварен. Обиди се подоцна.
+                opsta-greska:
+                  summary: Општа грешка
+                  value:
+                    detail: Настана грешка при обработката. Обиди се повторно.
+  /chat/stream:
+    post:
+      tags: [Чат]
+      operationId: chatStream
+      summary: Одговор на прашање (стриминг, SSE)
+      description: |
+        Ова е ендпоинтот што го користи виџетот на страницата. Ја прима истата порака како `/chat`, но одговорот не го враќа одеднаш, туку го праќа дел по дел додека моделот го пишува. Затоа студентот почнува да чита после првата секунда, наместо да гледа празен екран додека не заврши целиот одговор. За интеграции каде што не е потребно прикажување во живо, подобар избор е `POST /chat`, кој враќа еден обичен JSON.
+
+        **Кога да го користите.** Секогаш кога одговорот го гледа човек, на пример во чет прозорец. Користете `/chat` ако пишувате скрипта, тест или услуга што само треба да го земе целиот одговор. Двата ендпоинта минуваат низ истиот тек на обработка (`start_turn → plan → generate → commit`) и истата безбедносна порта `guard`. Разликата е само во начинот на испорака.
+
+        **Пристап.** Барањето се прима ако доаѓа од дозволена страница (`Origin` е во листата `CORS_ORIGINS`) или ако се испрати валиден `X-API-Key`. Прелистувачот сам го додава `Origin`, па виџетот не прави ништо посебно, а од скрипта или `curl` треба да се прати клучот.
+
+        **Што се враќа.** Одговорот има статус `200` и тип `text/event-stream`. Секој настан е линија што почнува со `data: `, а по неа доаѓа JSON и празен ред. Секој JSON има поле `type`:
+
+        | `type` | Содржина | Кога доаѓа |
+        |---|---|---|
+        | `sources` | список на извори (`title`, `url`, `article_no`, `source`) и `session_id` | еднаш, пред текстот |
+        | `token` | еден дел од одговорот во полето `token` | многу пати, по ред |
+        | `redact` | заменска порака (`message`) | само ако прикажаниот текст мора да се отфрли |
+        | `error` | порака за грешка (`message`) | ако нешто падне откако стримот почнал |
+        | `done` | нема податоци | еднаш, на крај |
+
+        Редоследот е секогаш ист: `sources`, низа од `token`, по потреба `redact`, и на крај `done`. Изворите стигнуваат пред првиот збор, бидејќи се избираат пред да почне пишувањето. Затоа има кратка пауза пред првиот `token`, и таа пауза е пребарувањето во документите, не бавење на моделот.
+
+        **Што се случува по ред.**
+
+        1. `guard` проверува дали барањето смее да помине: пристап, па ограничување по IP (300 барања на минута), па по сесија (20 на минута).
+        2. Прашањето се чисти и се проверува, и се зема историјата на разговорот ако има `session_id`.
+        3. Системот планира: фиксен одговор, одговор од кеш или пребарување во документите.
+        4. Се праќа `sources`.
+        5. Моделот го генерира текстот, и секој дел се праќа како `token`.
+        6. Одговорот се зачувува во историјата. Ако текстот не смее да остане (на пример открива интерни инструкции), се праќа `redact`.
+        7. Се праќа `done`.
+
+        **Кога одговорот доаѓа одеднаш.** Не секој одговор се пишува збор по збор. Ако прашањето е од категоријата на фиксни одговори (поздрав, прашање за самиот асистент) или истото прво прашање неодамна е одговорено и се чува во кеш, одговорот е готов однапред. Тогаш пристигнуваат `sources`, **еден** голем `token` со целиот текст и `done`. Клиентскиот код е ист. Кешот важи само за прво прашање во разговор (без историја), околу 15 минути.
+
+        **Грешки пред почетокот на стримот.** Барањето се одбива со обичен HTTP статус: `403` (нема дозволен `Origin` и нема валиден клуч), `422` (празно прашање, подолго од 1000 знаци или лош `session_id`), `429` (премногу барања од иста IP или сесија), `503` (услугата привремено не може да одговори, на пример исцрпена квота на повици кон моделот). Кога системот е пуштен локално или на Docker (со `main.py`), постои и `413` за тело поголемо од 64 KiB.
+
+        **Грешки по почетокот на стримот.** Статусот е веќе `200` и не може да се смени, па грешката стигнува како настан `error`. Клиентот мора да го следи и тој настан, не само HTTP статусот. Ако врската се прекине без `done`, одговорот е нецелосен и треба да се третира како неуспешен. Кога ќе пристигне `redact`, она што веќе е прикажано се заменува со пораката од настанот.
+
+        **Продолжување на разговор.** Првото прашање се праќа без `session_id`. Од настанот `sources` земете го `session_id` и праќајте го со секое следно прашање, за асистентот да ги гледа претходните размени и „А колку чини?“ да го разбере како продолжение.
+
+        **Читање од JavaScript.** `EventSource` не поддржува `POST`, па стримот се чита преку `fetch`:
+
+        ```js
+        async function pitaj(prasanje, sessionId) {
+          const odgovor = await fetch("https://eftimovdaniel-askugd.hf.space/chat/stream", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ question: prasanje, session_id: sessionId }),
+          });
+          if (!odgovor.ok) throw new Error("HTTP " + odgovor.status);
+
+          const citac = odgovor.body.getReader();
+          const dekoder = new TextDecoder();
+          let ostatok = "";
+          let tekst = "";
+          let novaSesija = sessionId;
+
+          while (true) {
+            const { done, value } = await citac.read();
+            if (done) break;
+
+            ostatok += dekoder.decode(value, { stream: true });
+            const delovi = ostatok.split("\n\n");
+            ostatok = delovi.pop(); // последниот дел може да е недовршен
+
+            for (const del of delovi) {
+              if (!del.startsWith("data: ")) continue;
+              const nastan = JSON.parse(del.slice(6));
+
+              if (nastan.type === "sources") novaSesija = nastan.session_id;
+              if (nastan.type === "token") tekst += nastan.token;
+              if (nastan.type === "redact") tekst = nastan.message;
+              if (nastan.type === "error") throw new Error(nastan.message);
+              if (nastan.type === "done") return { tekst, sessionId: novaSesija };
+            }
+          }
+          throw new Error("Стримот се прекина без done");
+        }
+        ```
+
+        **Забелешка за „Test it“.** Копчето за тестирање најверојатно го покажува одговорот дури откако стримот ќе заврши. За да го видите вистинскиот стриминг, користете `curl -N` (примерот подолу) или самиот виџет. Ако стримот пристигнува одеднаш во сопствена поставка, најчеста причина е прокси (на пример Nginx) што го бафира одговорот; во варијантата со Docker и Nginx се решава со `proxy_buffering off` на `location /chat/stream`.
+      security:
+        - {}
+        - ApiKeyAuth: []
+      x-codeSamples:
+        - lang: bash
+          label: curl (стриминг)
+          source: |
+            curl -N -X POST https://eftimovdaniel-askugd.hf.space/chat/stream \
+              -H "Content-Type: application/json" \
+              -H "X-API-Key: <клуч>" \
+              -d '{"question": "Кога е рокот за пријава на испити?"}'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChatRequest"
+            example:
+              question: Кога е рокот за пријава на испити?
+      responses:
+        "200":
+          description: Тек од настани (`text/event-stream`).
+          content:
+            text/event-stream:
+              schema:
+                type: string
+              example: |
+                data: {"type": "sources", "sources": [{"title": "Академски календар", "url": null, "article_no": null, "source": "akademski-kalendar.pdf"}], "session_id": "Qx9aB3dE5fGh7JkL"}
+
+                data: {"type": "token", "token": "Рокот "}
+
+                data: {"type": "token", "token": "за пријава е…"}
+
+                data: {"type": "done"}
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "413":
+          $ref: "#/components/responses/TooLarge"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /health:
+    get:
+      tags: [Следење]
+      operationId: health
+      summary: Здравје на процесот (liveness)
+      description: |
+        **Само локално и Docker.** На Hugging Face Space-от (`app.py`) овој endpoint не постои и враќа `404`.
+
+        Враќа `ok` ако процесот е жив. Не проверува Qdrant, па може да е `ok` додека базата е
+        недостапна. За подготвеност користете `/ready`.
+      security: []
+      responses:
+        "200":
+          description: Процесот работи.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+  /ready:
+    get:
+      tags: [Следење]
+      operationId: ready
+      summary: Подготвеност (readiness)
+      description: |
+        **Само локално и Docker.** На Hugging Face Space-от (`app.py`) овој endpoint не постои и враќа `404`.
+
+        Проверува дали Qdrant одговара. Користете го за балансер и Docker HEALTHCHECK.
+      security: []
+      responses:
+        "200":
+          description: Qdrant одговара.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ready
+        "503":
+          description: Qdrant не е достапен.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: not ready
+  /metrics:
+    get:
+      tags: [Следење]
+      operationId: metrics
+      summary: Внатрешни метрики
+      description: |
+        **Само локално и Docker.** На Hugging Face Space-от (`app.py`) овој endpoint не постои и враќа `404`.
+
+        Број на барања, грешки, просечно време на обработка и статистика на кешот на одговори.
+        Затворен е по default: ако `API_ACCESS_KEY` не е поставен на серверот, одговорот е `403`.
+      security:
+        - ApiKeyAuth: []
+      responses:
+        "200":
+          description: Метрики.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Metrics"
+        "401":
+          description: Невалиден или недостасува `X-API-Key`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                detail: Невалиден API клуч
+        "403":
+          description: На серверот не е поставен `API_ACCESS_KEY`, па метриките се затворени.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                detail: "Metrics се затворени: постави API_ACCESS_KEY"
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-API-Key
+      description: |
+        Таен клуч на серверот (`API_ACCESS_KEY`). Го користат администраторите и скриптите.
+        Виџетот не користи клуч: тој се докажува преку заглавието `Origin`.
+  schemas:
+    ChatRequest:
+      type: object
+      required: [question]
+      properties:
+        question:
+          type: string
+          minLength: 1
+          maxLength: 1000
+          description: Прашање на студентот. Се чисти од контролни знаци и се скратува.
+          example: Кога е рокот за пријава на испити?
+        session_id:
+          type: string
+          nullable: true
+          maxLength: 64
+          pattern: "^[A-Za-z0-9_-]{8,64}$"
+          description: |
+            Идентификатор на разговорот. Испратете го она што го вративте во претходниот одговор.
+            Ако го немате или е невалиден, серверот издава нов.
+          example: Qx9aB3dE5fGh7JkL
+    Source:
+      type: object
+      required: [title, source]
+      properties:
+        title:
+          type: string
+          description: Наслов на документот или страницата.
+        url:
+          type: string
+          nullable: true
+          description: Врска до изворот, ако постои.
+        article_no:
+          type: string
+          nullable: true
+          description: Член од документот, ако е препознат.
+        source:
+          type: string
+          description: Интерно име на изворот (датотека или URL).
+    ChatResponse:
+      type: object
+      required: [answer, sources, session_id]
+      properties:
+        answer:
+          type: string
+          description: Текст на одговорот (Markdown).
+        sources:
+          type: array
+          items:
+            $ref: "#/components/schemas/Source"
+        session_id:
+          type: string
+          description: Идентификатор на разговорот за следните прашања.
+    Metrics:
+      type: object
+      properties:
+        requests:
+          type: integer
+          description: Вкупен број на барања.
+        errors:
+          type: integer
+          description: Барања со статус 500 или повисок.
+        avg_latency_ms:
+          type: number
+          description: Просечно време на обработка во милисекунди.
+        cache_size:
+          type: integer
+          description: Број на записи во кешот (`-1` за Redis).
+        cache_hits:
+          type: integer
+        cache_misses:
+          type: integer
+        cache_hit_rate:
+          type: number
+          description: Удел на погодоци од 0 до 1.
+        cache_backend:
+          type: string
+          enum: [memory, redis]
+      example:
+        requests: 128
+        errors: 1
+        avg_latency_ms: 2140.5
+        cache_size: 12
+        cache_hits: 31
+        cache_misses: 97
+        cache_hit_rate: 0.242
+        cache_backend: memory
+    Error:
+      type: object
+      properties:
+        detail:
+          type: string
+    ValidationError:
+      type: object
+      properties:
+        detail:
+          type: array
+          items:
+            type: object
+            properties:
+              type:
+                type: string
+              loc:
+                type: array
+                items:
+                  oneOf:
+                    - type: string
+                    - type: integer
+              msg:
+                type: string
+              input: {}
+  responses:
+    Forbidden:
+      description: Пристапот не е дозволен (непознат `Origin` и нема валиден `X-API-Key`).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            detail: Пристапот не е дозволен.
+    TooLarge:
+      description: Телото на барањето е поголемо од 64 KiB.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            detail: Барањето е преголемо
+    ValidationError:
+      description: Невалидно барање (празно или предолго прашање, невалиден `session_id`). Пораката на Pydantic е на англиски.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ValidationError"
+          example:
+            detail:
+              - type: string_too_long
+                loc: [body, question]
+                msg: String should have at most 1000 characters
+                input: "…"
+    TooManyRequests:
+      description: Надминат лимит по IP (300 на минута) или по сесија (20 на минута).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            detail: Премногу барања — обиди се за минута
