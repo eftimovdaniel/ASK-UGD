@@ -181,9 +181,9 @@ More details: [POST /chat](chat.md).
 
 **What it is.** The endpoint the widget uses. It takes the same request as `/chat`, but sends the answer in pieces while the model is still writing it, as Server-Sent Events.
 
-{% openapi src="../../../openapi_en.yaml" path="/chat/stream" method="post" %}
-[openapi_en.yaml](../../../openapi_en.yaml)
-{% endopenapi %}
+{% openapi-operation spec="asked-api-en" path="/chat/stream" method="post" %}
+[OpenAPI asked-api-en](https://app.gitbook.com/o/0os4jHrtgOAu7IlZRWgD/settings/openapi)
+{% endopenapi-operation %}
 
 **How it works.** The generator `stream()` sends the events one by one:
 

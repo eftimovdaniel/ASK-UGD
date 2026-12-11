@@ -46,9 +46,9 @@ This endpoint returns the internal metrics of the system: how many requests it h
 **This endpoint only exists when the system is started with `main.py`** (locally, in Docker, or on Render). The production Hugging Face Space is started with `app.py` and does not have it, so it returns `404`.
 {% endhint %}
 
-{% openapi src="../../../openapi_en.yaml" path="/metrics" method="get" %}
-[openapi_en.yaml](../../../openapi_en.yaml)
-{% endopenapi %}
+{% openapi-operation spec="asked-api-en" path="/metrics" method="get" %}
+[OpenAPI asked-api-en](https://app.gitbook.com/o/0os4jHrtgOAu7IlZRWgD/settings/openapi)
+{% endopenapi-operation %}
 
 ## 1. How it behaves
 
