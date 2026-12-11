@@ -9,3 +9,10 @@ site:
       default: true
       content:
         directory: ./docs
+    - type: space
+      key: space-1
+      title: AskUGD-en
+      path: askugd-en
+      content:
+        directory: null
+        language: en
